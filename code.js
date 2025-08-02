@@ -10,49 +10,43 @@ const CONFIG = {
  * MAIN entry: auto trigger on change
  */
 function onChange(e) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  if (!sheet || sheet.getName().startsWith('Archive')) return;
-
+/**
+ * Synchronizes current table state with calendar:
+ * creates/updates events for each row
+ */
+function syncSheetToCalendar() {
+  const sheet    = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   const calendar = getCalendar(CONFIG.CALENDAR_NAME);
   const { headers, data } = readTable(sheet);
 
   data.forEach((row, idx) => {
     const rowNum = idx + 2;
     try {
-      const eventId = (row[CONFIG.EVENT_ID_COLUMN] || '').toString().trim();
+      const rawId = (row[CONFIG.EVENT_ID_COLUMN] || '').toString().trim();
       if (!row['Дата'] || !row['Час'] || !row['Допис']) {
         Logger.log(`Skipping incomplete row ${rowNum}`);
         return;
       }
 
-      const startTime = parseDateTime(row['Дата'], row['Час']);
-      const endTime   = new Date(startTime.getTime() + CONFIG.EVENT_DURATION_MS);
-      const title     = `[${row['Платформа']}] ${row['Допис']}`;
+      const startTime   = parseDateTime(row['Дата'], row['Час']);
+      const endTime     = new Date(startTime.getTime() + CONFIG.EVENT_DURATION_MS);
+      const title       = `[${row['Платформа']}] ${row['Допис']}`;
       const description = `Примітка: ${row['Примітка']}\nКартинка: ${row['Картинка']}`;
 
       let event;
-      if (eventId) {
-        event = calendar.getEventById(eventId);
+      if (rawId) {
+        event = calendar.getEventById(rawId);
         if (event) {
-          event.setTitle(title)
-               .setDescription(description)
-               .setTime(startTime, endTime);
+          updateEvent(event, title, description, startTime, endTime);
         } else {
           Logger.log(`Event not found, recreating row ${rowNum}`);
-          event = calendar.createEvent(title, startTime, endTime, { description });
+          event = createEvent(calendar, title, description, startTime, endTime);
           writeBackEventId(sheet, rowNum, event.getId());
         }
       } else {
-        event = calendar.createEvent(title, startTime, endTime, { description });
+        event = createEvent(calendar, title, description, startTime, endTime);
         writeBackEventId(sheet, rowNum, event.getId());
       }
-
-      // Notifications
-      event.removeAllReminders();
-      event.addPopupReminder(180);   // 3 hours
-      event.addPopupReminder(1440);  // 1 day
-      event.addPopupReminder(4320);  // 3 days
-
     } catch (err) {
       Logger.log(`Error in row ${rowNum}: ${err}`);
     }
