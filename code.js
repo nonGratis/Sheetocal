@@ -132,9 +132,8 @@ function getCalendar(name) {
  * Reads headers and table data into array of objects
  */
 function readTable(sheet) {
-  const values = sheet.getDataRange().getValues();
-  let headers = values[0];
-  // Add the EVENT_ID column if it does not exist
+  const values  = sheet.getDataRange().getValues();
+  let headers   = values[0];
   if (headers.indexOf(CONFIG.EVENT_ID_COLUMN) === -1) {
     sheet.getRange(1, headers.length + 1).setValue(CONFIG.EVENT_ID_COLUMN);
     headers.push(CONFIG.EVENT_ID_COLUMN);
