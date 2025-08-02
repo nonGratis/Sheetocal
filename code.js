@@ -1,0 +1,128 @@
+// CONFIG
+const CONFIG = {
+  CALENDAR_NAME: 'Контент-план',
+  EVENT_ID_COLUMN: '__eventId',
+  HEADERS_REQUIRED: ['Дата', 'Час', 'Платформа', 'Допис', 'Картинка', 'Примітка']
+};
+
+/**
+ * MAIN entry: auto trigger on change
+ */
+function onChange(e) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  if (!sheet || sheet.getName().startsWith('Archive')) return;
+
+  const calendar = getCalendar(CONFIG.CALENDAR_NAME);
+  const { headers, data } = readTable(sheet);
+
+  data.forEach((row, idx) => {
+    const rowNum = idx + 2;
+    try {
+      const eventId = row[CONFIG.EVENT_ID_COLUMN] || '';
+      // Skip if required fields are missing
+      if (!row['Дата'] || !row['Час'] || !row['Допис']) {
+        Logger.log(`Skipping incomplete row ${rowNum}`);
+        return;
+      }
+
+      const startTime = parseDateTime(row['Дата'], row['Час']);
+      const title = `[${row['Платформа']}] ${row['Допис']}`;
+      const description = `Примітка: ${row['Примітка']}\nКартинка: ${row['Картинка']}`;
+
+      if (eventId) {
+        // Update existing event
+        const event = calendar.getEventById(eventId.trim());
+        if (event) {
+          event.setTitle(title);
+          event.setDescription(description);
+          event.setTime(startTime, new Date(startTime.getTime() + 30 * 60 * 1000));
+        } else {
+          // If previous event was deleted — create new one
+          Logger.log(`Missing event, recreating for row ${rowNum}`);
+          const newEvent = calendar.createEvent(title, startTime, new Date(startTime.getTime() + 30 * 60 * 1000), { description });
+          writeBackEventId(sheet, rowNum, newEvent.getId());
+        }
+      } else {
+        // Create new event
+        const newEvent = calendar.createEvent(title, startTime, new Date(startTime.getTime() + 30 * 60 * 1000), { description });
+        writeBackEventId(sheet, rowNum, newEvent.getId());
+      }
+
+    } catch (err) {
+      Logger.log(`Error in row ${rowNum}: ${err}`);
+    }
+  });
+}
+
+/**
+ * Returns calendar by name, creates new one if not found
+ */
+function getCalendar(name) {
+  const cals = CalendarApp.getCalendarsByName(name);
+  return cals.length ? cals[0] : CalendarApp.createCalendar(name);
+}
+
+/**
+ * Reads headers and table data into array of objects
+ */
+function readTable(sheet) {
+  const values = sheet.getDataRange().getValues();
+  let headers = values[0];
+  // Add hidden column if missing
+  let evtCol = headers.indexOf(CONFIG.EVENT_ID_COLUMN);
+  if (evtCol === -1) {
+    sheet.getRange(1, headers.length + 1).setValue(CONFIG.EVENT_ID_COLUMN);
+    headers.push(CONFIG.EVENT_ID_COLUMN);
+  }
+  const dataRows = values.slice(1).map(row => {
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = row[i]);
+    return obj;
+  });
+  return { headers, data: dataRows };
+}
+
+/**
+ * Flexibly parses date+time from string or Date object
+ */
+function parseDateTime(dateInput, timeInput) {
+  // --- Date processing ---
+  let dateObj;
+  if (dateInput instanceof Date) {
+    dateObj = new Date(dateInput);
+  } else {
+    dateObj = new Date(dateInput);
+    if (isNaN(dateObj)) throw new Error(`Invalid date: ${dateInput}`);
+  }
+
+  // --- Time processing ---
+  let hours, minutes;
+  if (timeInput instanceof Date) {
+    hours = timeInput.getHours();
+    minutes = timeInput.getMinutes();
+  } else if (typeof timeInput === 'string') {
+    const parts = timeInput.split(':');
+    if (parts.length < 2) throw new Error(`Time not in HH:MM: "${timeInput}"`);
+    hours = Number(parts[0]);
+    minutes = Number(parts[1]);
+    if (isNaN(hours) || isNaN(minutes)) throw new Error(`Invalid time numbers: "${timeInput}"`);
+  } else {
+    throw new Error(`Unsupported time type (${typeof timeInput}): ${timeInput}`);
+  }
+
+  dateObj.setHours(hours, minutes, 0, 0);
+  return dateObj;
+}
+
+/**
+ * Writes back eventId to hidden column
+ */
+function writeBackEventId(sheet, rowNum, eventId) {
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  let col = headers.indexOf(CONFIG.EVENT_ID_COLUMN) + 1;
+  if (col === 0) {
+    col = headers.length + 1;
+    sheet.getRange(1, col).setValue(CONFIG.EVENT_ID_COLUMN);
+  }
+  sheet.getRange(rowNum, col).setValue(eventId);
+}
