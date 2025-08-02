@@ -2,7 +2,8 @@
 const CONFIG = {
   CALENDAR_NAME: 'Контент-план',
   EVENT_ID_COLUMN: '__eventId',
-  HEADERS_REQUIRED: ['Дата', 'Час', 'Платформа', 'Допис', 'Картинка', 'Примітка']
+  HEADERS_REQUIRED: ['Дата', 'Час', 'Платформа', 'Допис', 'Картинка', 'Примітка'],
+  EVENT_DURATION_MS: 2 * 60 * 60 * 1000  // 2 hours
 };
 
 /**
@@ -18,35 +19,39 @@ function onChange(e) {
   data.forEach((row, idx) => {
     const rowNum = idx + 2;
     try {
-      const eventId = row[CONFIG.EVENT_ID_COLUMN] || '';
-      // Skip if required fields are missing
+      const eventId = (row[CONFIG.EVENT_ID_COLUMN] || '').toString().trim();
       if (!row['Дата'] || !row['Час'] || !row['Допис']) {
         Logger.log(`Skipping incomplete row ${rowNum}`);
         return;
       }
 
       const startTime = parseDateTime(row['Дата'], row['Час']);
-      const title = `[${row['Платформа']}] ${row['Допис']}`;
+      const endTime   = new Date(startTime.getTime() + CONFIG.EVENT_DURATION_MS);
+      const title     = `[${row['Платформа']}] ${row['Допис']}`;
       const description = `Примітка: ${row['Примітка']}\nКартинка: ${row['Картинка']}`;
 
+      let event;
       if (eventId) {
-        // Update existing event
-        const event = calendar.getEventById(eventId.trim());
+        event = calendar.getEventById(eventId);
         if (event) {
-          event.setTitle(title);
-          event.setDescription(description);
-          event.setTime(startTime, new Date(startTime.getTime() + 30 * 60 * 1000));
+          event.setTitle(title)
+               .setDescription(description)
+               .setTime(startTime, endTime);
         } else {
-          // If previous event was deleted — create new one
-          Logger.log(`Missing event, recreating for row ${rowNum}`);
-          const newEvent = calendar.createEvent(title, startTime, new Date(startTime.getTime() + 30 * 60 * 1000), { description });
-          writeBackEventId(sheet, rowNum, newEvent.getId());
+          Logger.log(`Event not found, recreating row ${rowNum}`);
+          event = calendar.createEvent(title, startTime, endTime, { description });
+          writeBackEventId(sheet, rowNum, event.getId());
         }
       } else {
-        // Create new event
-        const newEvent = calendar.createEvent(title, startTime, new Date(startTime.getTime() + 30 * 60 * 1000), { description });
-        writeBackEventId(sheet, rowNum, newEvent.getId());
+        event = calendar.createEvent(title, startTime, endTime, { description });
+        writeBackEventId(sheet, rowNum, event.getId());
       }
+
+      // Notifications
+      event.removeAllReminders();
+      event.addPopupReminder(180);   // 3 hours
+      event.addPopupReminder(1440);  // 1 day
+      event.addPopupReminder(4320);  // 3 days
 
     } catch (err) {
       Logger.log(`Error in row ${rowNum}: ${err}`);
@@ -68,9 +73,8 @@ function getCalendar(name) {
 function readTable(sheet) {
   const values = sheet.getDataRange().getValues();
   let headers = values[0];
-  // Add hidden column if missing
-  let evtCol = headers.indexOf(CONFIG.EVENT_ID_COLUMN);
-  if (evtCol === -1) {
+  // Add the EVENT_ID column if it does not exist
+  if (headers.indexOf(CONFIG.EVENT_ID_COLUMN) === -1) {
     sheet.getRange(1, headers.length + 1).setValue(CONFIG.EVENT_ID_COLUMN);
     headers.push(CONFIG.EVENT_ID_COLUMN);
   }
@@ -103,11 +107,10 @@ function parseDateTime(dateInput, timeInput) {
   } else if (typeof timeInput === 'string') {
     const parts = timeInput.split(':');
     if (parts.length < 2) throw new Error(`Time not in HH:MM: "${timeInput}"`);
-    hours = Number(parts[0]);
-    minutes = Number(parts[1]);
-    if (isNaN(hours) || isNaN(minutes)) throw new Error(`Invalid time numbers: "${timeInput}"`);
+    hours   = Number(parts[0]); minutes = Number(parts[1]);
+    if (isNaN(hours)||isNaN(minutes)) throw new Error(`Invalid time: "${timeInput}"`);
   } else {
-    throw new Error(`Unsupported time type (${typeof timeInput}): ${timeInput}`);
+    throw new Error(`Unsupported time type: ${typeof timeInput}`);
   }
 
   dateObj.setHours(hours, minutes, 0, 0);
@@ -120,7 +123,7 @@ function parseDateTime(dateInput, timeInput) {
 function writeBackEventId(sheet, rowNum, eventId) {
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   let col = headers.indexOf(CONFIG.EVENT_ID_COLUMN) + 1;
-  if (col === 0) {
+  if (!col) {
     col = headers.length + 1;
     sheet.getRange(1, col).setValue(CONFIG.EVENT_ID_COLUMN);
   }
