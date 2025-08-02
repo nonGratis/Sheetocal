@@ -10,6 +10,22 @@ const CONFIG = {
  * MAIN entry: auto trigger on change
  */
 function onChange(e) {
+  syncSheetToCalendar();
+}
+
+/**
+ * Completely clears calendar and eventId column, then runs synchronization
+ * (creates events anew for all rows)
+ */
+function resetAndRebuild() {
+  const sheet    = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  const calendar = getCalendar(CONFIG.CALENDAR_NAME);
+
+  clearAllCalendarEvents(calendar);
+  clearEventIdColumn(sheet);
+  syncSheetToCalendar();
+}
+
 /**
  * Synchronizes current table state with calendar:
  * creates/updates events for each row
