@@ -88,6 +88,7 @@ function readTable(sheet) {
 
 /**
  * Flexibly parses date+time from string or Date object
+ * – for Date-objects of time uses getUTCHours()/getUTCMinutes()
  */
 function parseDateTime(dateInput, timeInput) {
   // --- Date processing ---
@@ -102,20 +103,24 @@ function parseDateTime(dateInput, timeInput) {
   // --- Time processing ---
   let hours, minutes;
   if (timeInput instanceof Date) {
-    hours = timeInput.getHours();
-    minutes = timeInput.getMinutes();
+    // take the time from UTC to display exactly what we see in the cell
+    hours   = timeInput.getUTCHours();
+    minutes = timeInput.getUTCMinutes();
   } else if (typeof timeInput === 'string') {
     const parts = timeInput.split(':');
     if (parts.length < 2) throw new Error(`Time not in HH:MM: "${timeInput}"`);
-    hours   = Number(parts[0]); minutes = Number(parts[1]);
-    if (isNaN(hours)||isNaN(minutes)) throw new Error(`Invalid time: "${timeInput}"`);
+    hours   = Number(parts[0]);
+    minutes = Number(parts[1]);
+    if (isNaN(hours) || isNaN(minutes)) throw new Error(`Invalid time: "${timeInput}"`);
   } else {
     throw new Error(`Unsupported time type: ${typeof timeInput}`);
   }
 
+  // set the hours/minutes in the date object
   dateObj.setHours(hours, minutes, 0, 0);
   return dateObj;
 }
+
 
 /**
  * Writes back eventId to hidden column
