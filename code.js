@@ -2,7 +2,7 @@
 const CONFIG = {
   CALENDAR_NAME: 'Контент-план',
   EVENT_ID_COLUMN: '__eventId',
-  HEADERS_REQUIRED: ['Дата', 'Час', 'Платформа', 'Допис', 'Картинка', 'Примітка'],
+  HEADERS_REQUIRED: ['Дата', 'Час', 'Платформа', 'Допис', 'Картинка', 'Примітка', 'срочність'],
   EVENT_DURATION_MS: 2 * 60 * 60 * 1000  // 2 hours
 };
 
@@ -44,6 +44,7 @@ function syncSheetToCalendar() {
       // row['Дата'] - Date for the event
       // row['Час'] - Time for the event  
       // row['Допис'] - Post content (used in title)
+      // row['срочність'] - Urgency level (used at start of title)
       
       // OPTIONAL VALUES:
       // row['Платформа'] - Platform name (used in title)
@@ -51,14 +52,19 @@ function syncSheetToCalendar() {
       // row['Картинка'] - Image info (used in description)
       // row[CONFIG.EVENT_ID_COLUMN] - Hidden eventId for tracking
       
-      if (!row['Дата'] || !row['Час'] || !row['Допис']) {
-        Logger.log(`Skipping incomplete row ${rowNum}`);
+      if (!row['Дата'] || !row['Час'] || !row['Допис'] || !row['срочність']) {
+        const missing = [];
+        if (!row['Дата']) missing.push('Дата');
+        if (!row['Час']) missing.push('Час');
+        if (!row['Допис']) missing.push('Допис');
+        if (!row['срочність']) missing.push('срочність');
+        Logger.log(`Skipping row ${rowNum} - missing required fields: ${missing.join(', ')}`);
         return;
       }
 
       const startTime   = parseDateTime(row['Дата'], row['Час']);
       const endTime     = new Date(startTime.getTime() + CONFIG.EVENT_DURATION_MS);
-      const title       = `[${row['Платформа']}] ${row['Допис']}`;
+      const title       = `${row['cрочність']} [${row['Платформа']}] ${row['Допис']}`;
       const description = `Примітка: ${row['Примітка']}\nКартинка: ${row['Картинка']}`;
 
       let event;
