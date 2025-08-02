@@ -60,6 +60,16 @@ function onChange(e) {
 }
 
 /**
+ * Creates new event with all reminders
+ */
+function createEvent(calendar, title, description, startTime, endTime) {
+  const event = calendar.createEvent(title, startTime, endTime, { description });
+  setReminders(event);
+  return event;
+}
+
+
+/**
  * Returns calendar by name, creates new one if not found
  */
 function getCalendar(name) {
