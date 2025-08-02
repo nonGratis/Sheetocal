@@ -58,6 +58,17 @@ function onChange(e) {
     }
   });
 }
+/**
+ * Clears entire __eventId column in table
+ */
+function clearEventIdColumn(sheet) {
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const colIndex = headers.indexOf(CONFIG.EVENT_ID_COLUMN) + 1;
+  if (colIndex > 0) {
+    const lastRow = sheet.getLastRow();
+    sheet.getRange(2, colIndex, lastRow - 1).clearContent();
+  }
+}
 
 /**
  * Creates new event with all reminders
