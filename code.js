@@ -58,6 +58,17 @@ function onChange(e) {
     }
   });
 }
+
+/**
+ * Deletes all events in calendar
+ */
+function clearAllCalendarEvents(calendar) {
+  const now   = new Date();
+  const farFuture = new Date(now.getFullYear() + 1, now.getMonth(), now.getDate());
+  const events = calendar.getEvents(now, farFuture);
+  events.forEach(evt => evt.deleteEvent());
+}
+
 /**
  * Clears entire __eventId column in table
  */
