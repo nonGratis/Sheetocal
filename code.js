@@ -39,6 +39,18 @@ function syncSheetToCalendar() {
     const rowNum = idx + 2;
     try {
       const rawId = (row[CONFIG.EVENT_ID_COLUMN] || '').toString().trim();
+      
+      // REQUIRED VALUES (must be present):
+      // row['Дата'] - Date for the event
+      // row['Час'] - Time for the event  
+      // row['Допис'] - Post content (used in title)
+      
+      // OPTIONAL VALUES:
+      // row['Платформа'] - Platform name (used in title)
+      // row['Примітка'] - Notes (used in description)
+      // row['Картинка'] - Image info (used in description)
+      // row[CONFIG.EVENT_ID_COLUMN] - Hidden eventId for tracking
+      
       if (!row['Дата'] || !row['Час'] || !row['Допис']) {
         Logger.log(`Skipping incomplete row ${rowNum}`);
         return;
