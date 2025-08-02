@@ -70,6 +70,15 @@ function createEvent(calendar, title, description, startTime, endTime) {
 
 
 /**
+ * Adds three popup reminders: 3h, 1d, 3d before
+ */
+function setReminders(event) {
+  event.addPopupReminder(180);   // 3 hours before
+  event.addPopupReminder(1440);  // 1 day before
+  event.addPopupReminder(4320);  // 3 days before
+}
+
+/**
  * Returns calendar by name, creates new one if not found
  */
 function getCalendar(name) {
