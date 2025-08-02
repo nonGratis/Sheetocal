@@ -68,6 +68,16 @@ function createEvent(calendar, title, description, startTime, endTime) {
   return event;
 }
 
+/**
+ * Updates properties of existing event
+ */
+function updateEvent(event, title, description, startTime, endTime) {
+  event.setTitle(title)
+       .setDescription(description)
+       .setTime(startTime, endTime);
+  event.removeAllReminders();
+  setReminders(event);
+}
 
 /**
  * Adds three popup reminders: 3h, 1d, 3d before
