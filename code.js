@@ -64,7 +64,8 @@ function syncSheetToCalendar() {
 
       const startTime   = parseDateTime(row['Дата'], row['Час']);
       const endTime     = new Date(startTime.getTime() + CONFIG.EVENT_DURATION_MS);
-      const title       = `${row['cрочність']} [${row['Платформа']}] ${row['Допис']}`;
+      const urgency     = (row['срочність'] || '').toString().trim();
+      const title       = `${urgency} [${row['Платформа']}] ${row['Допис']}`;
       const description = `Примітка: ${row['Примітка']}\nКартинка: ${row['Картинка']}`;
 
       let event;
