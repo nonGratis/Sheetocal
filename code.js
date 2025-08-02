@@ -72,10 +72,13 @@ function syncSheetToCalendar() {
 /**
  * Deletes all events in calendar
  */
-function clearAllCalendarEvents(calendar) {
-  const now   = new Date();
-  const farFuture = new Date(now.getFullYear() + 1, now.getMonth(), now.getDate());
-  const events = calendar.getEvents(now, farFuture);
+function clearAllCalendarEvents() {
+  const calendar = getCalendar(CONFIG.CALENDAR_NAME);
+  const from = new Date(1970, 0, 1);
+  const to   = new Date(new Date().getFullYear() + 10, 11, 31);
+  const events = calendar.getEvents(from, to);
+  
+  Logger.log(`Deleting ${events.length} events from ${from.toDateString()} to ${to.toDateString()}`);
   events.forEach(evt => evt.deleteEvent());
 }
 
